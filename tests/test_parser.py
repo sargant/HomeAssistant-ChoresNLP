@@ -21,7 +21,13 @@ from custom_components.chores.parser import Chore, ParseError, normalise_verb, p
     ],
 )
 def test_open_vocabulary(text, noun, verb):
-    assert parse_chore(text) == Chore(noun, verb)
+    actual = parse_chore(text)
+    if actual != Chore(noun, verb):
+        from custom_components.chores.parser import _model
+
+        doc = _model()(text.strip().lower())
+        pytest.fail(f'{actual!r} != {Chore(noun, verb)!r}; tokens: '
+                    f'{[(t.text, t.pos_, t.dep_) for t in doc]}')
 
 
 @pytest.mark.parametrize("text", [
