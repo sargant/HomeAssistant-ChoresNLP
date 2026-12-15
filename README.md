@@ -6,13 +6,11 @@ A small, local Home Assistant custom integration for recording completed househo
 
 Prototype targeting HA Core 2026.3+ (Python 3.14). Copy `custom_components/chores` into `/config/custom_components/`, or add this repository as an Integration custom repository in Home Assistant Marketplace once a release is available. Ensure MQTT is configured, discovery is enabled with the default `homeassistant` prefix, and the broker has persistent retained messages.
 
-Add to `configuration.yaml`:
+After installing the files and restarting Home Assistant, go to **Settings → Devices & services → Add integration → Chores NLP**. If MQTT is already configured and enabled, setup completes immediately without a form. Otherwise setup aborts with instructions to configure MQTT first. Chores NLP uses the existing MQTT connection, regardless of where the broker runs. No YAML, broker credentials, or other configuration is required.
 
-```yaml
-chores:
-```
+Only one Chores NLP entry is supported. Reloading or removing the entry unregisters its actions but preserves retained MQTT chore data and stored redirects. If MQTT is temporarily unavailable at startup, Home Assistant retries setup.
 
-Restart Home Assistant. HA installs spaCy, the small English model and LemmInflect from the manifest. The model is loaded once, lazily, in HA's executor. Parsing also runs off HA's event loop. End-to-end HAOS installation and dependency compatibility remain unverified.
+HA installs spaCy, the small English model and LemmInflect from the manifest. The model is loaded once, lazily, in HA's executor. Parsing also runs off HA's event loop. End-to-end HAOS installation and dependency compatibility remain unverified.
 
 ## Test
 

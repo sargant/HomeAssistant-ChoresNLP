@@ -8,18 +8,20 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from homeassistant.core import HomeAssistant
-    from homeassistant.helpers.typing import ConfigType
+    from homeassistant.config_entries import ConfigEntry
 
-DOMAIN = "chores"
+from .const import DOMAIN, mqtt_configured
 _LOGGER = logging.getLogger(__name__)
 
 
-async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the chore logging action."""
+async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Register actions for the single, empty configuration entry."""
     import voluptuous as vol
     from homeassistant.components import mqtt
     from homeassistant.core import ServiceCall, SupportsResponse, callback
-    from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+    from homeassistant.exceptions import (
+        ConfigEntryNotReady, HomeAssistantError, ServiceValidationError,
+    )
     from homeassistant.helpers import config_validation as cv
     from homeassistant.helpers.storage import Store
     from homeassistant.util import dt as dt_util
@@ -27,6 +29,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     from .mqtt_payload import messages
     from .parser import ParseError, parse_chore
     from .reconciliation import chore_key, from_key, reconcile, resolve
+
+    if not mqtt_configured(hass):
+        raise ConfigEntryNotReady("Set up and enable Home Assistant's MQTT integration.")
+    if not await mqtt.async_wait_for_mqtt_client(hass):
+        raise ConfigEntryNotReady("Waiting for Home Assistant's MQTT client.")
 
     store = Store(hass, 1, "chores.redirects")
     redirects = (await store.async_load() or {}).get("redirects", {})
@@ -144,4 +151,14 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         schema=vol.Schema({vol.Required("text"): cv.string}),
         supports_response=SupportsResponse.OPTIONAL,
     )
+    return True
+
+
+async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Remove our actions when the integration is unloaded.
+
+    Retained chore data and redirects are preserved across reloads.
+    """
+    hass.services.async_remove(DOMAIN, "log")
+    hass.services.async_remove(DOMAIN, "reconcile")
     return True
