@@ -3,13 +3,8 @@
 from datetime import datetime, timezone
 import re
 
-from .mqtt_payload import messages
+from .mqtt_payload import chore_key, messages
 from .parser import Chore
-
-
-def chore_key(chore: Chore) -> str:
-    """Use the same object/action identity as the MQTT state topic."""
-    return f"{chore.object.replace(' ', '_')}/{chore.action}"
 
 
 def from_key(key: str) -> Chore:
@@ -18,9 +13,9 @@ def from_key(key: str) -> Chore:
     if len(parts) != 2:
         raise ValueError("Use an object/action pair such as stairs/hoovered.")
     obj = " ".join(parts[0].replace("_", " ").split())
-    action = parts[1].strip()
+    action = " ".join(parts[1].replace("_", " ").split())
     if not re.fullmatch(r"[a-z0-9]+(?: [a-z0-9]+)*", obj) or not re.fullmatch(
-        r"[a-z]+", action
+        r"[a-z]+(?: [a-z]+)*", action
     ):
         raise ValueError("Invalid chore object/action identifier.")
     return Chore(obj, action)
