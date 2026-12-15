@@ -33,3 +33,14 @@ reconcile:
       default: false
       selector:
         boolean:
+delete:
+  name: Delete a chore
+  description: Remove a chore's retained timestamp, MQTT sensor and associated reconciliation redirects.
+  fields:
+    chore:
+      name: Chore
+      description: Exact object/action identifier of the surviving chore, without the MQTT prefix.
+      required: true
+      example: hyperspace/entered
+      selector:
+        text:
