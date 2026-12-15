@@ -35,14 +35,6 @@ def normalise_verb(word: str) -> str:
     return forms[0] if forms else word
 
 
-# Directional particles can be labelled advmod rather than prt by spaCy.
-# This is a closed set of grammatical particles, not chore vocabulary.
-_DIRECTIONAL_PARTICLES = frozenset({
-    "along", "apart", "around", "aside", "away", "back", "down",
-    "in", "off", "on", "out", "over", "through", "together", "up",
-})
-
-
 def parse_chore(text: str) -> Chore:
     """Accept one lexical verb and one non-pronominal noun phrase."""
     doc = _model()(text.strip().lower())
@@ -64,14 +56,7 @@ def parse_chore(text: str) -> Chore:
     # Phrasal verbs have a particle attached to the lexical verb even
     # when the object comes between them ("turned the dishwasher on").
     particles = sorted(
-        (
-            token for token in verb.children
-            if token.dep_ == "prt"
-            or (
-                token.dep_ == "advmod"
-                and token.text in _DIRECTIONAL_PARTICLES
-            )
-        ),
+        (token for token in verb.children if token.dep_ == "prt"),
         key=lambda token: token.i,
     )
     action = " ".join([normalise_verb(verb.lemma_), *(token.text for token in particles)])
