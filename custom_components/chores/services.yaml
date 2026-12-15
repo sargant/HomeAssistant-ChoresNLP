@@ -1,0 +1,11 @@
+log:
+  name: Log a chore
+  description: Record one completed household chore from natural language.
+  fields:
+    text:
+      name: Chore
+      description: A spoken statement describing a chore just completed.
+      required: true
+      example: "I've just hoovered the stairs"
+      selector:
+        text:
