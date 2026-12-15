@@ -14,6 +14,10 @@ from custom_components.chores.parser import Chore, ParseError, normalise_verb, p
         ("I took the bins out", "bins", "taken out"),
         ("I took out the bins", "bins", "taken out"),
         ("I put the toys away", "toys", "put away"),
+        ("I put away the toys", "toys", "put away"),
+        ("I've just put the toys away", "toys", "put away"),
+        ("I cleaned the shower thoroughly", "shower", "cleaned"),
+        ("I quickly cleaned the shower", "shower", "cleaned"),
         ("I wiped down the table", "table", "wiped down"),
         ("Cleaned the shower.", "shower", "cleaned"),
         ("I've just cleaned the shower", "shower", "cleaned"),
@@ -34,7 +38,7 @@ def test_open_vocabulary(text, noun, verb):
 
         doc = _model()(text.strip().lower())
         pytest.fail(f'{actual!r} != {Chore(noun, verb)!r}; tokens: '
-                    f'{[(t.text, t.pos_, t.dep_) for t in doc]}')
+                    f'{[(t.text, t.pos_, t.tag_, t.dep_, t.head.text) for t in doc]}')
 
 
 @pytest.mark.parametrize("text", [
