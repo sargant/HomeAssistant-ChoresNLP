@@ -43,9 +43,11 @@ def test_identifier_and_redirect_chain():
 def exercise(old_stamp, new_stamp, *, dry_run=False, fail_at=None, redirects=None):
     redirects = {} if redirects is None else redirects
     events = []
+    stamps = {OLD_KEY: old_stamp, NEW_KEY: new_stamp}
 
     async def read(chores):
-        stamps = {OLD_KEY: old_stamp, NEW_KEY: new_stamp}
+        if fail_at == "readback" and len(chores) == 1:
+            raise ValueError("Retained destination unavailable")
         result = {chore_key(c): stamps[chore_key(c)] for c in chores}
         if any(v is None for v in result.values()):
             raise ValueError("Missing retained timestamp")
@@ -57,6 +59,8 @@ def exercise(old_stamp, new_stamp, *, dry_run=False, fail_at=None, redirects=Non
             raise OSError("publish failed")
         if fail_at == "cleanup" and not payload:
             raise OSError("cleanup failed")
+        if topic == "household/chores/stairs/vacuumed" and fail_at != "silent_publish":
+            stamps[NEW_KEY] = payload
 
     async def save(updated):
         events.append(("save", dict(updated)))
@@ -133,3 +137,13 @@ def test_reverse_merge_cannot_create_cycle():
         asyncio.run(reconcile(
             NEW, OLD, {OLD_KEY: NEW_KEY}, unused, unused, unused
         ))
+
+
+@pytest.mark.parametrize("fail_at", ["silent_publish", "readback"])
+def test_unconfirmed_destination_never_saves_redirect_or_clears_source(fail_at):
+    run, redirects, events = exercise(LATE, EARLY, fail_at=fail_at)
+    with pytest.raises(ValueError):
+        asyncio.run(run())
+    assert not redirects
+    assert not any(e[0] == "save" for e in events)
+    assert not any(e[0] == "publish" and e[2] == "" for e in events)
