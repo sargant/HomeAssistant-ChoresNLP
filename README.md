@@ -72,7 +72,7 @@ The wrapper must retain its existing text field. A caller that requests response
 
 ## Language extraction and vocabulary
 
-The parser accepts text when spaCy identifies exactly one lexical verb and one noun phrase headed by a noun or proper noun. Pronouns and auxiliary verbs do not count. Articles are removed, compound objects are retained, and the verb lemma is converted to its past participle using LemmInflect.
+The parser accepts text when spaCy identifies exactly one lexical verb and one noun phrase headed by a noun or proper noun. Pronouns and auxiliary verbs do not count. Articles are removed, compound objects are retained, and the verb lemma is converted to its past participle using LemmInflect. spaCy's verb particles are retained, so `turned on the dishwasher` and `turned the dishwasher on` both produce **Dishwasher last turned on**, while `turned off the dishwasher` is a separate chore.
 
 Examples include "cleaned the shower", "shower cleaned", "I've just hoovered the stairs", and "I swept the kitchen floor". There is no predefined vocabulary or required word order. NLP tagging is probabilistic, particularly for short fragments; the tests exercise the expected forms against the actual model.
 
@@ -92,7 +92,7 @@ data:
   dry_run: true
 ```
 
-Omit `dry_run` or set it to false to apply. Spaces or underscores in the object portion are accepted. Both retained timestamps must be readable on the first merge; otherwise it aborts without changing either chore. The later instant wins, even across timezone offsets. An already-newer or equal destination is left unchanged.
+Omit `dry_run` or set it to false to apply. Spaces or underscores in either the object or action portion are accepted (for example, `dishwasher/turned_on`). Existing truncated actions can be reconciled explicitly after both chores have been recorded. Both retained timestamps must be readable on the first merge; otherwise it aborts without changing either chore. The later instant wins, even across timezone offsets. An already-newer or equal destination is left unchanged.
 
 The integration then persists a pair-specific redirect in Home Assistant's local storage (`.storage/chores.redirects`) and clears the old retained discovery and state messages. Only the surviving timestamp remains in MQTT. Subsequent reports through `chores.log` resolve to the destination before publishing, including after restart and across successive merges. This does not globally equate verbs or nouns, or forward direct external MQTT publications. No manual edit or restart is needed to reconcile a pair.
 
