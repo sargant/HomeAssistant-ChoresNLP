@@ -1,10 +1,28 @@
 # Home Assistant Chores NLP
 
-A small, local Home Assistant custom integration for recording completed household chores from natural language. spaCy extracts one object and one action; LemmInflect handles verb morphology locally. No LLM, separate database, or MQTT client.
+A small, local Home Assistant custom integration for recording completed household chores from natural language. spaCy extracts one object and one action; LemmInflect handles verb morphology locally. No LLM, separate database, or separate MQTT client.
+
+**Requires Home Assistant's MQTT integration.** Chores NLP uses MQTT discovery to dynamically create and remove timestamp entities under a Household Chores device. Retained MQTT messages persist the last completion of each chore, so no tasks or sensors need to be configured in advance.
+
+<!-- ha-marketplace:exclude-start -->
+[![Open in Home Assistant Marketplace](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=sargant&repository=HomeAssistant-ChoresNLP&category=integration)
+<!-- ha-marketplace:exclude-end -->
 
 ## Install
 
-Prototype targeting HA Core 2026.3+ (Python 3.14). Copy `custom_components/chores` into `/config/custom_components/`, or add this repository as an Integration custom repository in Home Assistant Marketplace once a release is available. Ensure MQTT is configured, discovery is enabled with the default `homeassistant` prefix, and the broker has persistent retained messages.
+Prototype targeting HA Core 2026.3+ (Python 3.14). Ensure MQTT is configured, discovery is enabled with the default `homeassistant` prefix, and the broker has persistent retained messages.
+
+<!-- ha-marketplace:exclude-start -->
+### Install from Marketplace
+
+On Home Assistant 2026.11 or newer, use the button above to open this repository in your Marketplace. If prompted, add it as a custom repository (Integration). Once a release is available, install it from the repository page. Alternatively, open **Settings → Marketplace → Add from link** and enter `https://github.com/sargant/HomeAssistant-ChoresNLP`.
+
+On earlier supported versions with HACS installed, [open the repository in HACS](https://my.home-assistant.io/redirect/hacs_repository/?owner=sargant&repository=HomeAssistant-ChoresNLP&category=integration).
+
+For manual installation, copy `custom_components/chores` into `/config/custom_components/`.
+<!-- ha-marketplace:exclude-end -->
+
+### Set up Chores NLP
 
 After installing the files and restarting Home Assistant, go to **Settings → Devices & services → Add integration → Chores NLP**. If MQTT is already configured and enabled, setup completes immediately without a form. Otherwise setup aborts with instructions to configure MQTT first. Chores NLP uses the existing MQTT connection, regardless of where the broker runs. No YAML, broker credentials, or other configuration is required.
 
