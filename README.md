@@ -98,8 +98,22 @@ The integration then persists a pair-specific redirect in Home Assistant's local
 
 A dry run does not publish or save anything. If interrupted after the redirect is saved, retry the same action to finish cleanup. Both logging and reconciliation share a lock; the integration assumes it owns the chore topics and no other clients write them concurrently. A first-time merge does not create a missing destination. Existing HA recorder history, entity IDs and automation references are not migrated.
 
+## Delete a chore
+
+To remove a mistaken or unwanted chore entirely, use its exact object/action identifier:
+
+```yaml
+action: chores.delete
+data:
+  chore: hyperspace/entered
+```
+
+The action clears its retained MQTT discovery and timestamp messages, using the same cleanup mechanism as reconciliation. It also clears any old topics for aliases that resolve to the deleted chore and removes those redirects from storage. Unrelated chores and redirects are untouched. An alias is not a valid deletion target: use the surviving chore's identifier explicitly to avoid accidentally deleting a different sensor.
+
+Deleting a missing chore is harmless. If an operation is interrupted, retry the same action. Deletion does not blacklist a phrase: reporting the chore again creates a new timestamp sensor. It does not purge HA recorder history or modify automation references. MQTT discovery removal is asynchronous and successful publication is not independent confirmation that the broker has cleared the retained values.
+
 MQTT discovery uses the default prefix in this prototype.
 
 ## Development
 
-The parser is independent of HA. Install the manifest requirements and pytest, then run `python -m pytest -q`. CI tests parser behaviour, reconciliation and discovery payloads on Python 3.14; it does not yet exercise a live broker or Home Assistant runtime.
+The parser is independent of HA. Install the manifest requirements and pytest, then run `python -m pytest -q`. CI tests parser behaviour, reconciliation, deletion and discovery payloads on Python 3.14; it does not yet exercise a live broker or Home Assistant runtime.
