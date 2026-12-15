@@ -1,13 +1,14 @@
-"""Extract a chore from either of two positional phrase formats."""
+"""Extract one object and one action using local English NLP."""
 
 from dataclasses import dataclass
+from functools import lru_cache
 import re
 
 from .vocabulary import OBJECT_ALIASES, VERB_ALIASES
 
 
 class ParseError(ValueError):
-    """The utterance does not match a supported format."""
+    """The utterance does not identify exactly one object and action."""
 
 
 @dataclass(frozen=True)
@@ -20,60 +21,42 @@ class Chore:
         return f"{self.object.capitalize()} last {self.action}"
 
 
-# The action is one alphabetic word; the object can contain several
-# alphanumeric words. Restrict characters so MQTT topics and entity IDs
-# are safe and space-to-underscore conversion is unambiguous.
-_OBJECT = r"[a-z0-9]+(?: [a-z0-9]+)*"
-_ACTION = r"[a-z]+"
-_VERB_FIRST = re.compile(rf"(?P<action>{_ACTION}) the (?P<object>{_OBJECT})")
-_OBJECT_FIRST = re.compile(rf"(?P<object>{_OBJECT}) (?P<action>{_ACTION})")
+@lru_cache(maxsize=1)
+def _model():
+    """Load once in HA's executor, without unnecessary entity recognition."""
+    import spacy
 
-# These are grammar guards, not a list of permitted objects or verbs.
-# They catch common conversational, negative and historical variants.
-_RESERVED = frozenset({
-    "i", "we", "you", "he", "she", "they", "it", "the",
-    "not", "never", "and", "or", "just", "already",
-    "yesterday", "today", "tomorrow",
-})
+    return spacy.load("en_core_web_sm", disable=["ner"])
 
 
 def normalise_verb(word: str) -> str:
-    """Convert a supplied action to its past participle (VBN).
+    """Convert a verb lemma to its past participle."""
+    from lemminflect import getInflection
 
-    LemmInflect can infer forms for unknown words. Preserve the input if
-    it cannot produce a safe single-word result. No chore allowlist.
-    """
-    # Import lazily: HA invokes this parser in its executor, including
-    # the first import and any lazy loading of the inflection tables.
-    from lemminflect import getInflection, getLemma
-
-    lemmas = getLemma(word, upos="VERB")
-    if not lemmas:
-        return word
-    forms = getInflection(lemmas[0], tag="VBN")
-    if forms and re.fullmatch(_ACTION, forms[0]):
-        return forms[0]
-    return word
+    forms = getInflection(word, tag="VBN")
+    return forms[0] if forms else word
 
 
 def parse_chore(text: str) -> Chore:
-    """Trust the supplied word positions, not a grammatical dictionary."""
-    error = "Use 'shower cleaned' or 'cleaned the shower'. Nothing recorded."
-    if len(text) > 300:
-        raise ParseError(error)
+    """Accept one lexical verb and one non-pronominal noun phrase."""
+    doc = _model()(text.strip().lower())
+    verbs = [token for token in doc if token.pos_ == "VERB"]
+    objects = [chunk for chunk in doc.noun_chunks
+               if chunk.root.pos_ in {"NOUN", "PROPN"}]
 
-    phrase = " ".join(text.lower().split()).removesuffix(".").rstrip()
-    # Prioritise the explicit 'the' delimiter over the positional form.
-    match = _VERB_FIRST.fullmatch(phrase) or _OBJECT_FIRST.fullmatch(phrase)
-    if match is None:
-        raise ParseError(error)
+    if len(verbs) != 1 or len(objects) != 1:
+        raise ParseError("Expected one object and one action. Nothing recorded.")
 
-    obj, action = match["object"], match["action"]
-    if _RESERVED.intersection(obj.split() + [action]):
-        raise ParseError(error)
+    obj = " ".join(token.text for token in objects[0] if token.pos_ != "DET")
+    action = normalise_verb(verbs[0].lemma_)
+    obj = OBJECT_ALIASES.get(obj, obj)
+    action = VERB_ALIASES.get(action, action)
 
-    action = normalise_verb(action)
-    return Chore(
-        OBJECT_ALIASES.get(obj, obj),
-        VERB_ALIASES.get(action, action),
-    )
+    # MQTT topics and entity IDs need predictable, safe identifiers.
+    # This is identifier validation, not an additional language grammar.
+    if not re.fullmatch(r"[a-z0-9]+(?: [a-z0-9]+)*", obj) or not re.fullmatch(
+        r"[a-z]+", action
+    ):
+        raise ParseError("Could not create a chore identifier. Nothing recorded.")
+
+    return Chore(obj, action)

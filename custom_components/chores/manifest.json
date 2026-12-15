@@ -12,7 +12,9 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/sargant/HomeAssistant-ChoresNLP/issues",
   "requirements": [
-    "lemminflect==0.2.3"
+    "spacy==3.8.21",
+    "lemminflect==0.2.3",
+    "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl"
   ],
   "version": "0.1.0"
 }

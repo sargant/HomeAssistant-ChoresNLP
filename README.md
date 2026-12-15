@@ -1,6 +1,6 @@
 # Home Assistant Chores NLP
 
-A small, local Home Assistant custom integration for recording completed household chores from short, structured phrases. No spaCy, sentence parsing model, LLM, separate database, or MQTT client. LemmInflect handles verb morphology locally.
+A small, local Home Assistant custom integration for recording completed household chores from natural language. spaCy extracts one object and one action; LemmInflect handles verb morphology locally. No LLM, separate database, or MQTT client.
 
 ## Install
 
@@ -12,7 +12,7 @@ Add to `configuration.yaml`:
 chores:
 ```
 
-Restart Home Assistant. HA installs LemmInflect (and its NumPy dependency) from the manifest. No spaCy or separate language model is required. Parsing and lazy dependency loading run off HA's event loop. End-to-end HAOS installation and dependency compatibility remain unverified.
+Restart Home Assistant. HA installs spaCy, the small English model and LemmInflect from the manifest. The model is loaded once, lazily, in HA's executor. Parsing also runs off HA's event loop. End-to-end HAOS installation and dependency compatibility remain unverified.
 
 ## Test
 
@@ -54,16 +54,13 @@ sequence:
 
 The wrapper must retain its existing text field. A caller that requests response data receives a success flag and message; invalid input without response data raises an action validation error.
 
-## Phrase format and vocabulary
+## Language extraction and vocabulary
 
-Exactly two positional formats are supported:
+The parser accepts text when spaCy identifies exactly one lexical verb and one noun phrase headed by a noun or proper noun. Pronouns and auxiliary verbs do not count. Articles are removed, compound objects are retained, and the verb lemma is converted to its past participle using LemmInflect.
 
-- Object followed by a single action word: `shower cleaned`.
-- Action word followed by "the" and the object: `cleaned the shower`.
+Examples include "cleaned the shower", "shower cleaned", "I've just hoovered the stairs", and "I swept the kitchen floor". There is no predefined vocabulary or required word order. NLP tagging is probabilistic, particularly for short fragments; the tests exercise the expected forms against the actual model.
 
-There is no list of approved chores, nouns or verbs. A new phrase such as `garage door hinges lubricated` immediately creates its own MQTT sensor. The single action word is lemmatised and inflected to its past participle (VBN) using LemmInflect; e.g. `clean`, `cleaning` and `cleaned` all become `cleaned`, while `take` and `took` become `taken`. If no usable inflection is returned, the original word is retained. Both word orders produce the same sensor. Multi-word objects and digits in objects are supported; use ASCII letters and digits separated by spaces, with a single alphabetic action word. Case, extra whitespace and a single trailing full stop are ignored.
-
-A small set of reserved grammar words rejects common negation, conversational prefixes, conjunctions and historical qualifiers. This is a positional parser, not a grammatical analyser: it cannot determine whether every unusual phrase describes a completed chore. Verb morphology is heuristic for unknown or ambiguous words, and the first candidate lemma and inflection are used. The caller is responsible for dictating the specified format.
+The shortcut is a trusted report of a completed chore. The parser does not attempt to police intent, negation, dates or tense; every accepted utterance records the current time. Object and action strings must be suitable for MQTT and entity identifiers.
 
 Synonyms are deliberately not assumed. `stairs hoovered` and `stairs vacuumed` create separate sensors until explicitly reconciled. Optional alias dictionaries in `vocabulary.py` (applied after inflection for verbs) start empty and can be populated later from actual use. Changing aliases does not automatically migrate or merge existing retained MQTT topics.
 

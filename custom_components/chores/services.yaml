@@ -1,11 +1,11 @@
 log:
   name: Log a chore
-  description: Record one completed household chore using a short, strict phrase.
+  description: Record one completed household chore using natural language.
   fields:
     text:
       name: Chore
-      description: Use '<object> <completed verb>' or '<completed verb> the <object>'.
+      description: Describe one object and one completed action.
       required: true
-      example: "hoovered the stairs"
+      example: "I've just hoovered the stairs"
       selector:
         text:
