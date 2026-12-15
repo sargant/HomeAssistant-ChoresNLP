@@ -50,7 +50,7 @@ async def reconcile(old, new, redirects, read, publish, save, *, dry_run=False):
     """Merge existing retained timestamps and persist routing before cleanup.
 
     read(chore_list) returns retained timestamps indexed by chore_key.
-    publish(topic, payload) awaits a retained QoS 1 publication.
+    publish(topic, payload) attempts a retained QoS 1 publication.
     save(mapping) persists a complete copy of the redirect map.
     The caller serializes logging and merging and owns the MQTT connection.
     """
@@ -65,7 +65,7 @@ async def reconcile(old, new, redirects, read, publish, save, *, dry_run=False):
         raise ValueError("Source already redirects elsewhere; merge its current destination instead.")
 
     # A retry after saving the redirect can finish interrupted cleanup:
-    # the destination was durably published before that redirect was saved.
+    # the destination's retained timestamp was verified before saving.
     values = await read([target] if already_redirected else [old, target])
     timestamp = latest_timestamp(*values.values())
     if not dry_run:
@@ -73,6 +73,17 @@ async def reconcile(old, new, redirects, read, publish, save, *, dry_run=False):
             if latest_timestamp(values[target_key]) != timestamp:
                 for topic, payload in messages(target, timestamp):
                     await publish(topic, payload)
+
+                # HA's MQTT publish can return normally after a PUBACK
+                # timeout. Verify the broker's retained value before making
+                # a redirect durable or allowing the source to be deleted.
+                confirmed = await read([target])
+                retained = latest_timestamp(confirmed[target_key])
+                if latest_timestamp(retained, timestamp) != retained:
+                    raise ValueError(
+                        "Destination timestamp not confirmed. Source preserved; retry the merge."
+                    )
+                timestamp = retained
 
             updated = {**redirects, old_key: target_key}
             await save(updated)
