@@ -30,9 +30,9 @@ Expected response:
 {
   "success": true,
   "object": "stairs",
-  "action": "vacuum",
+  "action": "hoovered",
   "timestamp": "2026-12-15T18:00:00+00:00",
-  "message": "Stairs last vacuumed. Recorded."
+  "message": "Stairs last hoovered. Recorded."
 }
 ```
 
@@ -54,16 +54,18 @@ sequence:
 
 The wrapper must retain its existing text field. A caller that requests response data receives a success flag and message; invalid input without response data raises an action validation error.
 
-## Vocabulary
+## Phrase format and vocabulary
 
-Edit `vocabulary.py` to reconcile synonyms and approve chore combinations. New sensors appear on first successful use of an approved pair, not when the pair is added to the vocabulary. This is intentional: unknown objects or verbs are rejected rather than creating near-duplicate sensors. The initial vocabulary is only a seed for real household utterances.
+Exactly two positional formats are supported:
 
-Exactly two sentence shapes are supported:
+- Object followed by a single action word: `shower cleaned`.
+- Action word followed by "the" and the object: `cleaned the shower`.
 
-- Object followed by completed verb: `shower cleaned`.
-- Completed verb followed by "the" and object: `cleaned the shower`.
+There is no list of approved chores, nouns or verbs. A new phrase such as `garage door hinges lubricated` immediately creates its own MQTT sensor. The action is stored exactly as spoken (normalised to lowercase); no conjugation or lemmatisation is performed. Both word orders produce the same sensor. Multi-word objects and digits in objects are supported; use ASCII letters and digits separated by spaces, with a single alphabetic action word. Case, extra whitespace and a single trailing full stop are ignored.
 
-Capitalisation, whitespace and a single trailing full stop are ignored. Multi-word objects and explicitly listed aliases work in both shapes (e.g. `bed sheets changed` and `hoovered the stairs`). Full sentences such as "I've just cleaned the shower", negation, questions, requests, multiple chores and historical dates are rejected. Matching covers the entire phrase, not a substring. Canonical action IDs and their display participles are curated explicitly, including irregular forms such as "swept" and "made".
+A small set of reserved grammar words rejects common negation, conversational prefixes, conjunctions and historical qualifiers. This is a positional parser, not a grammatical analyser: it cannot determine whether an arbitrary word really is a past participle or whether every unusual phrase describes a completed chore. The caller is responsible for dictating the specified format. For example, `shower clean` is structurally valid even though the intended action should be `cleaned`.
+
+Synonyms are deliberately not assumed. `stairs hoovered` and `stairs vacuumed` create separate sensors until explicitly reconciled. Optional alias dictionaries in `vocabulary.py` start empty and can be populated later from actual use. Changing aliases does not automatically migrate or merge existing retained MQTT topics.
 
 Stable canonical identifiers form MQTT topics; renaming or removing a pair does not delete old retained messages. To remove a chore, clear its retained discovery and state messages explicitly. MQTT discovery uses the default prefix in this prototype.
 

@@ -4,7 +4,7 @@ log:
   fields:
     text:
       name: Chore
-      description: Use 'shower cleaned' or 'cleaned the shower'.
+      description: Use '<object> <completed verb>' or '<completed verb> the <object>'.
       required: true
       example: "hoovered the stairs"
       selector:

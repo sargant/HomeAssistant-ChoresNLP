@@ -1,58 +1,59 @@
-"""Strict grammar for reporting exactly one completed chore."""
+"""Extract a chore from either of two positional phrase formats."""
 
 from dataclasses import dataclass
+import re
 
-from .vocabulary import (
-    ALLOWED_CHORES,
-    OBJECT_ACTION_ALIASES,
-    OBJECT_ALIASES,
-    PARTICIPLES,
-    VERB_ALIASES,
-)
+from .vocabulary import OBJECT_ALIASES, VERB_ALIASES
 
 
 class ParseError(ValueError):
-    """The utterance cannot safely be recorded."""
+    """The utterance does not match a supported format."""
 
 
 @dataclass(frozen=True)
 class Chore:
     object: str
     action: str
-    participle: str
 
     @property
     def label(self) -> str:
-        return f"{self.object.capitalize()} last {self.participle}"
+        return f"{self.object.capitalize()} last {self.action}"
 
 
-def _build_phrases() -> dict[str, Chore]:
-    """Enumerate only the two permitted sentence shapes for approved pairs."""
-    phrases = {}
-    for noun_alias, noun in OBJECT_ALIASES.items():
-        for verb_alias, verb in VERB_ALIASES.items():
-            obj, action = OBJECT_ACTION_ALIASES.get((noun, verb), (noun, verb))
-            if (obj, action) not in ALLOWED_CHORES:
-                continue
-            chore = Chore(obj, action, PARTICIPLES[action])
-            for phrase in (f"{noun_alias} {verb_alias}", f"{verb_alias} the {noun_alias}"):
-                if phrase in phrases and phrases[phrase] != chore:
-                    raise ValueError(f"Ambiguous chore vocabulary: {phrase}")
-                phrases[phrase] = chore
-    return phrases
+# The action is one alphabetic word; the object can contain several
+# alphanumeric words. Restrict characters so MQTT topics and entity IDs
+# are safe and space-to-underscore conversion is unambiguous.
+_OBJECT = r"[a-z0-9]+(?: [a-z0-9]+)*"
+_ACTION = r"[a-z]+"
+_VERB_FIRST = re.compile(rf"(?P<action>{_ACTION}) the (?P<object>{_OBJECT})")
+_OBJECT_FIRST = re.compile(rf"(?P<object>{_OBJECT}) (?P<action>{_ACTION})")
 
-
-_PHRASES = _build_phrases()
+# These are grammar guards, not a list of permitted objects or verbs.
+# They catch common conversational, negative and historical variants.
+_RESERVED = frozenset({
+    "i", "we", "you", "he", "she", "they", "it", "the",
+    "not", "never", "and", "or", "just", "already",
+    "yesterday", "today", "tomorrow",
+})
 
 
 def parse_chore(text: str) -> Chore:
-    """Match an entire phrase, ignoring case, whitespace and one final period."""
+    """Trust the supplied word positions, not a grammatical dictionary."""
+    error = "Use 'shower cleaned' or 'cleaned the shower'. Nothing recorded."
     if len(text) > 300:
-        raise ParseError("Chore not recognised. Nothing recorded.")
+        raise ParseError(error)
+
     phrase = " ".join(text.lower().split()).removesuffix(".").rstrip()
-    try:
-        return _PHRASES[phrase]
-    except KeyError:
-        raise ParseError(
-            "Chore not recognised. Say 'shower cleaned' or 'cleaned the shower'."
-        ) from None
+    # Prioritise the explicit 'the' delimiter over the positional form.
+    match = _VERB_FIRST.fullmatch(phrase) or _OBJECT_FIRST.fullmatch(phrase)
+    if match is None:
+        raise ParseError(error)
+
+    obj, action = match["object"], match["action"]
+    if _RESERVED.intersection(obj.split() + [action]):
+        raise ParseError(error)
+
+    return Chore(
+        OBJECT_ALIASES.get(obj, obj),
+        VERB_ALIASES.get(action, action),
+    )
