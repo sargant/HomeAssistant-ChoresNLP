@@ -7,6 +7,16 @@ from custom_components.chores.parser import Chore, ParseError, normalise_verb, p
     ("text", "noun", "verb"),
     [
         ("shower cleaned", "shower", "cleaned"),
+        ("wormed the dog", "dog", "wormed"),
+        ("turn the dishwasher on", "dishwasher", "turned on"),
+        ("turned on the dishwasher", "dishwasher", "turned on"),
+        ("turned the dishwasher off", "dishwasher", "turned off"),
+        ("I took the bins out", "bins", "taken out"),
+        ("I took out the bins", "bins", "taken out"),
+        ("I tidied the toys", "toys", "tidied"),
+        ("I cleaned the shower thoroughly", "shower", "cleaned"),
+        ("I quickly cleaned the shower", "shower", "cleaned"),
+        ("I wiped down the table", "table", "wiped down"),
         ("Cleaned the shower.", "shower", "cleaned"),
         ("I've just cleaned the shower", "shower", "cleaned"),
         ("I scrubbed the shower cubicle", "shower cubicle", "scrubbed"),
@@ -26,7 +36,7 @@ def test_open_vocabulary(text, noun, verb):
 
         doc = _model()(text.strip().lower())
         pytest.fail(f'{actual!r} != {Chore(noun, verb)!r}; tokens: '
-                    f'{[(t.text, t.pos_, t.dep_) for t in doc]}')
+                    f'{[(t.text, t.pos_, t.tag_, t.dep_, t.head.text) for t in doc]}')
 
 
 @pytest.mark.parametrize("text", [
@@ -57,3 +67,9 @@ def test_verb_forms_converge(text):
 def test_no_assumed_synonyms():
     assert parse_chore("I hoovered the stairs") != parse_chore("I vacuumed the stairs")
     assert parse_chore("I hoovered the stairs") != parse_chore("I hoovered the staircase")
+
+
+def test_model_particle_limitation():
+    # The pinned model tags "away" as advmod here, not prt.
+    # Do not invent lexical exceptions; reconcile the resulting chore if needed.
+    assert parse_chore("I put the toys away") == Chore("toys", "put")
