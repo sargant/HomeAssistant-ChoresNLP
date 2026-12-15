@@ -26,6 +26,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     from homeassistant.helpers.storage import Store
     from homeassistant.util import dt as dt_util
 
+    from .deletion import delete
     from .mqtt_payload import messages
     from .parser import ParseError, parse_chore
     from .reconciliation import chore_key, from_key, reconcile, resolve
@@ -132,6 +133,31 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 _LOGGER.exception("Chore reconciliation interrupted")
                 return failure(call, "Merge interrupted. Retry the same action to finish.")
 
+    async def delete_chore(call: ServiceCall) -> dict:
+        async with lock:
+            if not mqtt.is_connected(hass):
+                return failure(call, "MQTT is unavailable. Nothing deleted.")
+            try:
+                return await delete(
+                    from_key(call.data["chore"]),
+                    redirects,
+                    publish_retained,
+                    save_redirects,
+                )
+            except ValueError as err:
+                return failure(call, str(err))
+            except (HomeAssistantError, OSError, TimeoutError):
+                _LOGGER.exception("Chore deletion interrupted")
+                return failure(call, "Deletion interrupted. Retry the same action to finish.")
+
+    hass.services.async_register(
+        DOMAIN,
+        "delete",
+        delete_chore,
+        schema=vol.Schema({vol.Required("chore"): cv.string}),
+        supports_response=SupportsResponse.OPTIONAL,
+    )
+
     hass.services.async_register(
         DOMAIN,
         "reconcile",
@@ -161,4 +187,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """
     hass.services.async_remove(DOMAIN, "log")
     hass.services.async_remove(DOMAIN, "reconcile")
+    hass.services.async_remove(DOMAIN, "delete")
     return True
