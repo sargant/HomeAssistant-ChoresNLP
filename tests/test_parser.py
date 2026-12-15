@@ -7,6 +7,8 @@ from custom_components.chores.parser import Chore, ParseError, normalise_verb, p
     ("text", "noun", "verb"),
     [
         ("shower cleaned", "shower", "cleaned"),
+        ("wormed the dog", "dog", "wormed"),
+        ("I wormed the dog", "dog", "wormed"),
         ("Cleaned the shower.", "shower", "cleaned"),
         ("I've just cleaned the shower", "shower", "cleaned"),
         ("I scrubbed the shower cubicle", "shower cubicle", "scrubbed"),
@@ -26,7 +28,7 @@ def test_open_vocabulary(text, noun, verb):
 
         doc = _model()(text.strip().lower())
         pytest.fail(f'{actual!r} != {Chore(noun, verb)!r}; tokens: '
-                    f'{[(t.text, t.pos_, t.dep_) for t in doc]}')
+                    f'{[(t.text, t.pos_, t.tag_, t.lemma_, t.dep_) for t in doc]}')
 
 
 @pytest.mark.parametrize("text", [
@@ -57,3 +59,25 @@ def test_verb_forms_converge(text):
 def test_no_assumed_synonyms():
     assert parse_chore("I hoovered the stairs") != parse_chore("I vacuumed the stairs")
     assert parse_chore("I hoovered the stairs") != parse_chore("I hoovered the staircase")
+
+
+def test_preserve_completed_verb_on_unchanged_inflection(monkeypatch):
+    import lemminflect
+
+    monkeypatch.setattr(lemminflect, "getInflection", lambda *a, **kw: ("worm",))
+    assert normalise_verb("worm", original="wormed") == "wormed"
+
+
+def test_unchanged_participle_is_valid():
+    assert normalise_verb("cut", original="cut") == "cut"
+    assert normalise_verb("run", original="ran") == "run"
+
+
+def test_rule_based_fallback(monkeypatch):
+    import lemminflect
+
+    monkeypatch.setattr(lemminflect, "getInflection", lambda *a, **kw: ())
+    monkeypatch.setattr(
+        lemminflect, "getAllInflectionsOOV", lambda *a, **kw: {"VBN": ("wormed",)}
+    )
+    assert normalise_verb("worm") == "wormed"

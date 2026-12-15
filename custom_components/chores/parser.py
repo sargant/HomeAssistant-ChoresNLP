@@ -27,12 +27,26 @@ def _model():
     return spacy.load("en_core_web_sm", disable=["ner"])
 
 
-def normalise_verb(word: str) -> str:
-    """Convert a verb lemma to its past participle."""
-    from lemminflect import getInflection
+def normalise_verb(word: str, *, original: str | None = None) -> str:
+    """Convert a verb lemma to its past participle, retaining evidence of completion."""
+    from lemminflect import getAllInflectionsOOV, getInflection
 
     forms = getInflection(word, tag="VBN")
-    return forms[0] if forms else word
+    if forms and forms[0] != word:
+        return forms[0]
+
+    # Do not discard an already-inflected -ed form if the dictionary
+    # cannot improve on the bare lemma (e.g. wormed -> worm).
+    if original and original != word and original.endswith("ed"):
+        return original
+
+    # An unchanged dictionary participle is valid for verbs such as cut.
+    if forms:
+        return forms[0]
+
+    # Try the library's rule-based inflector before retaining the input.
+    forms = getAllInflectionsOOV(word, upos="VERB").get("VBN", ())
+    return forms[0] if forms else original or word
 
 
 def parse_chore(text: str) -> Chore:
@@ -52,7 +66,7 @@ def parse_chore(text: str) -> Chore:
     while end < len(doc) and doc[end].pos_ in {"NOUN", "PROPN"}:
         end += 1
     obj = " ".join(token.text for token in doc[chunk.start:end] if token.pos_ != "DET")
-    action = normalise_verb(verbs[0].lemma_)
+    action = normalise_verb(verbs[0].lemma_, original=verbs[0].text)
 
     # MQTT topics and entity IDs need predictable, safe identifiers.
     # This is identifier validation, not an additional language grammar.
