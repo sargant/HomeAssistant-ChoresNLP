@@ -9,3 +9,27 @@ log:
       example: "I've just hoovered the stairs"
       selector:
         text:
+reconcile:
+  name: Reconcile chores
+  description: Merge two existing chores, retain the latest completion, and route future reports to the destination.
+  fields:
+    old:
+      name: Old chore
+      description: Existing object/action identifier, without the MQTT prefix.
+      required: true
+      example: stairs/hoovered
+      selector:
+        text:
+    new:
+      name: Destination chore
+      description: Existing object/action identifier to keep.
+      required: true
+      example: stairs/vacuumed
+      selector:
+        text:
+    dry_run:
+      name: Preview only
+      description: Compare timestamps without publishing, saving or deleting anything.
+      default: false
+      selector:
+        boolean:

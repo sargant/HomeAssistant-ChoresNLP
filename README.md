@@ -4,7 +4,7 @@ A small, local Home Assistant custom integration for recording completed househo
 
 ## Install
 
-Prototype targeting HA Core 2026.3+ (Python 3.14). Copy `custom_components/chores` into `/config/custom_components/`, or add this repository as an Integration custom repository in HACS once a release is available. Ensure MQTT is configured, discovery is enabled with the default `homeassistant` prefix, and the broker has persistent retained messages.
+Prototype targeting HA Core 2026.3+ (Python 3.14). Copy `custom_components/chores` into `/config/custom_components/`, or add this repository as an Integration custom repository in Home Assistant Marketplace once a release is available. Ensure MQTT is configured, discovery is enabled with the default `homeassistant` prefix, and the broker has persistent retained messages.
 
 Add to `configuration.yaml`:
 
@@ -62,10 +62,28 @@ Examples include "cleaned the shower", "shower cleaned", "I've just hoovered the
 
 The shortcut is a trusted report of a completed chore. The parser does not attempt to police intent, negation, dates or tense; every accepted utterance records the current time. Object and action strings must be suitable for MQTT and entity identifiers.
 
-Synonyms are deliberately not assumed. `stairs hoovered` and `stairs vacuumed` create separate sensors until explicitly reconciled. Optional alias dictionaries in `vocabulary.py` (applied after inflection for verbs) start empty and can be populated later from actual use. Changing aliases does not automatically migrate or merge existing retained MQTT topics.
+Synonyms are deliberately not assumed. `stairs hoovered` and `stairs vacuumed` create separate sensors until explicitly reconciled. Optional alias dictionaries in `vocabulary.py` (applied after inflection for verbs) start empty and can be populated later from actual use. Changing the global code aliases does not automatically migrate existing retained MQTT topics. Use the reconciliation action to merge existing pairs.
 
-Stable canonical identifiers form MQTT topics; renaming or removing a pair does not delete old retained messages. To remove a chore, clear its retained discovery and state messages explicitly. MQTT discovery uses the default prefix in this prototype.
+## Reconcile duplicate chores
+
+To merge two already-recorded chores, use their explicit object/action identifiers:
+
+```yaml
+action: chores.reconcile
+data:
+  old: stairs/hoovered
+  new: stairs/vacuumed
+  dry_run: true
+```
+
+Omit `dry_run` or set it to false to apply. Spaces or underscores in the object portion are accepted. Both retained timestamps must be readable on the first merge; otherwise it aborts without changing either chore. The later instant wins, even across timezone offsets. An already-newer or equal destination is left unchanged.
+
+The integration then persists a pair-specific redirect in Home Assistant's local storage (`.storage/chores.redirects`) and clears the old retained discovery and state messages. Only the surviving timestamp remains in MQTT. Subsequent reports through `chores.log` resolve to the destination before publishing, including after restart and across successive merges. This does not globally equate verbs or nouns, or forward direct external MQTT publications. No manual edit or restart is needed to reconcile a pair.
+
+A dry run does not publish or save anything. If interrupted after the redirect is saved, retry the same action to finish cleanup. Both logging and reconciliation share a lock; the integration assumes it owns the chore topics and no other clients write them concurrently. A first-time merge does not create a missing destination. Existing HA recorder history, entity IDs and automation references are not migrated.
+
+MQTT discovery uses the default prefix in this prototype.
 
 ## Development
 
-The parser is independent of HA. Install the manifest requirements and pytest, then run `python -m pytest -q`. CI tests parser behaviour and discovery payloads on Python 3.14; it does not yet exercise a live broker or Home Assistant runtime.
+The parser is independent of HA. Install the manifest requirements and pytest, then run `python -m pytest -q`. CI tests parser behaviour, reconciliation and discovery payloads on Python 3.14; it does not yet exercise a live broker or Home Assistant runtime.
