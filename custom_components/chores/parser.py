@@ -52,12 +52,19 @@ def parse_chore(text: str) -> Chore:
     while end < len(doc) and doc[end].pos_ in {"NOUN", "PROPN"}:
         end += 1
     obj = " ".join(token.text for token in doc[chunk.start:end] if token.pos_ != "DET")
-    action = normalise_verb(verbs[0].lemma_)
+    verb = verbs[0]
+    # Phrasal verbs have a particle attached to the lexical verb even
+    # when the object comes between them ("turned the dishwasher on").
+    particles = sorted(
+        (token for token in verb.children if token.dep_ == "prt"),
+        key=lambda token: token.i,
+    )
+    action = " ".join([normalise_verb(verb.lemma_), *(token.text for token in particles)])
 
     # MQTT topics and entity IDs need predictable, safe identifiers.
     # This is identifier validation, not an additional language grammar.
     if not re.fullmatch(r"[a-z0-9]+(?: [a-z0-9]+)*", obj) or not re.fullmatch(
-        r"[a-z]+", action
+        r"[a-z]+(?: [a-z]+)*", action
     ):
         raise ParseError("Could not create a chore identifier. Nothing recorded.")
 
