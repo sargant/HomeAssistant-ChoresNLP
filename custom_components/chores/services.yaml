@@ -9,8 +9,8 @@ log:
       example: "I've just hoovered the stairs"
       selector:
         text:
-reconcile:
-  name: Reconcile chores
+merge:
+  name: Merge chores
   description: Merge two existing chores, retain the latest completion, and route future reports to the destination.
   fields:
     old:
@@ -33,3 +33,14 @@ reconcile:
       default: false
       selector:
         boolean:
+delete:
+  name: Delete a chore
+  description: Remove a chore's retained timestamp, MQTT sensor and associated merge redirects.
+  fields:
+    chore:
+      name: Chore
+      description: Exact object/action identifier of the surviving chore, without the MQTT prefix.
+      required: true
+      example: hyperspace/entered
+      selector:
+        text:

@@ -74,32 +74,48 @@ The wrapper must retain its existing text field. A caller that requests response
 
 The parser accepts text when spaCy identifies exactly one lexical verb and one noun phrase headed by a noun or proper noun. Pronouns and auxiliary verbs do not count. Articles are removed, compound objects are retained, and the verb lemma is converted to its past participle using LemmInflect. Verb particles identified by spaCy (`prt`) are retained, so `turned on the dishwasher` and `turned the dishwasher on` both produce **Dishwasher last turned on**, while `turned off the dishwasher` is a separate chore.
 
-Examples include "cleaned the shower", "shower cleaned", "I've just hoovered the stairs", and "I swept the kitchen floor". There is no predefined vocabulary or required word order. NLP tagging is probabilistic, particularly for short fragments; the tests exercise the expected forms against the actual model. A particle tagged as an ordinary adverb may be omitted (for example, `I put the toys away` may become `toys/put`). Prefer a simple verb such as `tidied the toys`, and reconcile duplicate chores if needed. There is no hardcoded particle vocabulary.
+Examples include "cleaned the shower", "shower cleaned", "I've just hoovered the stairs", and "I swept the kitchen floor". There is no predefined vocabulary or required word order. NLP tagging is probabilistic, particularly for short fragments; the tests exercise the expected forms against the actual model. A particle tagged as an ordinary adverb may be omitted (for example, `I put the toys away` may become `toys/put`). Prefer a simple verb such as `tidied the toys`, and merge duplicate chores if needed. There is no hardcoded particle vocabulary.
 
 The shortcut is a trusted report of a completed chore. The parser does not attempt to police intent, negation, dates or tense; every accepted utterance records the current time. Object and action strings must be suitable for MQTT and entity identifiers.
 
-Synonyms are deliberately not assumed. `stairs hoovered` and `stairs vacuumed` create separate sensors until explicitly reconciled. Use the reconciliation action to merge existing pairs and persist their redirects at runtime. There are no hardcoded synonym maps.
+Synonyms are deliberately not assumed. `stairs hoovered` and `stairs vacuumed` create separate sensors until explicitly merged. Use the merge action to merge existing pairs and persist their redirects at runtime. There are no hardcoded synonym maps.
 
-## Reconcile duplicate chores
+## Merge duplicate chores
+
+The action was previously named `chores.reconcile`. Update any existing scripts or automations to use `chores.merge`; stored redirects and sensor identities are unchanged.
 
 To merge two already-recorded chores, use their explicit object/action identifiers:
 
 ```yaml
-action: chores.reconcile
+action: chores.merge
 data:
   old: stairs/hoovered
   new: stairs/vacuumed
   dry_run: true
 ```
 
-Omit `dry_run` or set it to false to apply. Spaces or underscores in either the object or action portion are accepted (for example, `dishwasher/turned_on`). Existing truncated actions can be reconciled explicitly after both chores have been recorded. Both retained timestamps must be readable on the first merge; otherwise it aborts without changing either chore. The later instant wins, even across timezone offsets. An already-newer or equal destination is left unchanged.
+Omit `dry_run` or set it to false to apply. Spaces or underscores in either the object or action portion are accepted (for example, `dishwasher/turned_on`). Existing truncated actions can be merged explicitly after both chores have been recorded. Both retained timestamps must be readable on the first merge; otherwise it aborts without changing either chore. The later instant wins, even across timezone offsets. An already-newer or equal destination is left unchanged.
 
-The integration then persists a pair-specific redirect in Home Assistant's local storage (`.storage/chores.redirects`) and clears the old retained discovery and state messages. Only the surviving timestamp remains in MQTT. Subsequent reports through `chores.log` resolve to the destination before publishing, including after restart and across successive merges. This does not globally equate verbs or nouns, or forward direct external MQTT publications. No manual edit or restart is needed to reconcile a pair.
+The integration then persists a pair-specific redirect in Home Assistant's local storage (`.storage/chores.redirects`) and clears the old retained discovery and state messages. Only the surviving timestamp remains in MQTT. Subsequent reports through `chores.log` resolve to the destination before publishing, including after restart and across successive merges. This does not globally equate verbs or nouns, or forward direct external MQTT publications. No manual edit or restart is needed to merge a pair.
 
-A dry run does not publish or save anything. If interrupted after the redirect is saved, retry the same action to finish cleanup. Both logging and reconciliation share a lock; the integration assumes it owns the chore topics and no other clients write them concurrently. A first-time merge does not create a missing destination. Existing HA recorder history, entity IDs and automation references are not migrated.
+A dry run does not publish or save anything. If interrupted after the redirect is saved, retry the same action to finish cleanup. Logging, merging and deletion share a lock; the integration assumes it owns the chore topics and no other clients write them concurrently. A first-time merge does not create a missing destination. Existing HA recorder history, entity IDs and automation references are not migrated.
+
+## Delete a chore
+
+To remove a mistaken or unwanted chore entirely, use its exact object/action identifier:
+
+```yaml
+action: chores.delete
+data:
+  chore: hyperspace/entered
+```
+
+The action clears its retained MQTT discovery and timestamp messages, using the same cleanup mechanism as merging. It also clears any old topics for aliases that resolve to the deleted chore and removes those redirects from storage. Unrelated chores and redirects are untouched. An alias is not a valid deletion target: use the surviving chore's identifier explicitly to avoid accidentally deleting a different sensor.
+
+Deleting a missing chore is harmless. If an operation is interrupted, retry the same action. Deletion does not blacklist a phrase: reporting the chore again creates a new timestamp sensor. It does not purge HA recorder history or modify automation references. MQTT discovery removal is asynchronous and successful publication is not independent confirmation that the broker has cleared the retained values.
 
 MQTT discovery uses the default prefix in this prototype.
 
 ## Development
 
-The parser is independent of HA. Install the manifest requirements and pytest, then run `python -m pytest -q`. CI tests parser behaviour, reconciliation and discovery payloads on Python 3.14; it does not yet exercise a live broker or Home Assistant runtime.
+The parser is independent of HA. Install the manifest requirements and pytest, then run `python -m pytest -q`. CI tests parser behaviour, merging, deletion and discovery payloads on Python 3.14; it does not yet exercise a live broker or Home Assistant runtime.
