@@ -1,0 +1,8 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Chores NLP is already configured.",
+      "mqtt_not_configured": "Set up and enable the MQTT integration in Settings > Devices & services first, then add Chores NLP again."
+    }
+  }
+}
