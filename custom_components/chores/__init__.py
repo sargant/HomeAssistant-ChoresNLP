@@ -113,7 +113,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async def save_redirects(updated):
         await store.async_save({"redirects": updated})
 
-    async def reconcile_chore(call: ServiceCall) -> dict:
+    async def merge_chore(call: ServiceCall) -> dict:
         async with lock:
             if not mqtt.is_connected(hass):
                 return failure(call, "MQTT is unavailable. Nothing merged.")
@@ -130,7 +130,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             except ValueError as err:
                 return failure(call, str(err))
             except (HomeAssistantError, OSError, TimeoutError):
-                _LOGGER.exception("Chore reconciliation interrupted")
+                _LOGGER.exception("Chore merge interrupted")
                 return failure(call, "Merge interrupted. Retry the same action to finish.")
 
     async def delete_chore(call: ServiceCall) -> dict:
@@ -160,8 +160,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     hass.services.async_register(
         DOMAIN,
-        "reconcile",
-        reconcile_chore,
+        "merge",
+        merge_chore,
         schema=vol.Schema({
             vol.Required("old"): cv.string,
             vol.Required("new"): cv.string,
@@ -186,6 +186,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     Retained chore data and redirects are preserved across reloads.
     """
     hass.services.async_remove(DOMAIN, "log")
-    hass.services.async_remove(DOMAIN, "reconcile")
+    hass.services.async_remove(DOMAIN, "merge")
     hass.services.async_remove(DOMAIN, "delete")
     return True
