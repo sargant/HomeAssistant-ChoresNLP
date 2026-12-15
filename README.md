@@ -72,9 +72,9 @@ The wrapper must retain its existing text field. A caller that requests response
 
 ## Language extraction and vocabulary
 
-The parser accepts text when spaCy identifies exactly one lexical verb and one noun phrase headed by a noun or proper noun. Pronouns and auxiliary verbs do not count. Articles are removed, compound objects are retained, and the verb lemma is converted to its past participle using LemmInflect. spaCy's verb particles are retained, including directional particles sometimes tagged as adverbial modifiers (such as `away`), so `turned on the dishwasher` and `turned the dishwasher on` both produce **Dishwasher last turned on**, while `turned off the dishwasher` is a separate chore.
+The parser accepts text when spaCy identifies exactly one lexical verb and one noun phrase headed by a noun or proper noun. Pronouns and auxiliary verbs do not count. Articles are removed, compound objects are retained, and the verb lemma is converted to its past participle using LemmInflect. Verb particles identified by spaCy (`prt`) are retained, so `turned on the dishwasher` and `turned the dishwasher on` both produce **Dishwasher last turned on**, while `turned off the dishwasher` is a separate chore.
 
-Examples include "cleaned the shower", "shower cleaned", "I've just hoovered the stairs", and "I swept the kitchen floor". There is no predefined vocabulary or required word order. NLP tagging is probabilistic, particularly for short fragments; the tests exercise the expected forms against the actual model.
+Examples include "cleaned the shower", "shower cleaned", "I've just hoovered the stairs", and "I swept the kitchen floor". There is no predefined vocabulary or required word order. NLP tagging is probabilistic, particularly for short fragments; the tests exercise the expected forms against the actual model. A particle tagged as an ordinary adverb may be omitted (for example, `I put the toys away` may become `toys/put`). Prefer a simple verb such as `tidied the toys`, and reconcile duplicate chores if needed. There is no hardcoded particle vocabulary.
 
 The shortcut is a trusted report of a completed chore. The parser does not attempt to police intent, negation, dates or tense; every accepted utterance records the current time. Object and action strings must be suitable for MQTT and entity identifiers.
 
