@@ -147,3 +147,13 @@ def test_unconfirmed_destination_never_saves_redirect_or_clears_source(fail_at):
     assert not redirects
     assert not any(e[0] == "save" for e in events)
     assert not any(e[0] == "publish" and e[2] == "" for e in events)
+
+
+def test_phrasal_action_keys_and_redirects():
+    old = Chore("dishwasher", "turned")
+    new = Chore("dishwasher", "turned on")
+    assert chore_key(new) == "dishwasher/turned_on"
+    assert from_key("dishwasher/turned on") == new
+    assert from_key(chore_key(new)) == new
+    assert resolve(old, {chore_key(old): chore_key(new)}) == new
+    assert resolve(new, {}) == new
