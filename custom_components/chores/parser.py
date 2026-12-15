@@ -47,7 +47,13 @@ def parse_chore(text: str) -> Chore:
     if len(verbs) != 1 or len(objects) != 1:
         raise ParseError("Expected one object and one action. Nothing recorded.")
 
-    obj = " ".join(token.text for token in objects[0] if token.pos_ != "DET")
+    # A base noun chunk can omit an adjacent noun in a longer compound.
+    # Retain contiguous nominal tokens instead of silently truncating the object.
+    chunk = objects[0]
+    end = chunk.end
+    while end < len(doc) and doc[end].pos_ in {"NOUN", "PROPN"}:
+        end += 1
+    obj = " ".join(token.text for token in doc[chunk.start:end] if token.pos_ != "DET")
     action = normalise_verb(verbs[0].lemma_)
     obj = OBJECT_ALIASES.get(obj, obj)
     action = VERB_ALIASES.get(action, action)
