@@ -1,6 +1,6 @@
 # Home Assistant Chores NLP
 
-A small, local Home Assistant custom integration for recording completed household chores from short, structured phrases. No NLP model, LLM, extra runtime Python dependencies, separate database, or MQTT client.
+A small, local Home Assistant custom integration for recording completed household chores from short, structured phrases. No spaCy, sentence parsing model, LLM, separate database, or MQTT client. LemmInflect handles verb morphology locally.
 
 ## Install
 
@@ -12,7 +12,7 @@ Add to `configuration.yaml`:
 chores:
 ```
 
-Restart Home Assistant. The parser uses only the Python standard library; no model or additional packages are installed. End-to-end HAOS installation remains unverified.
+Restart Home Assistant. HA installs LemmInflect (and its NumPy dependency) from the manifest. No spaCy or separate language model is required. Parsing and lazy dependency loading run off HA's event loop. End-to-end HAOS installation and dependency compatibility remain unverified.
 
 ## Test
 
@@ -61,14 +61,14 @@ Exactly two positional formats are supported:
 - Object followed by a single action word: `shower cleaned`.
 - Action word followed by "the" and the object: `cleaned the shower`.
 
-There is no list of approved chores, nouns or verbs. A new phrase such as `garage door hinges lubricated` immediately creates its own MQTT sensor. The action is stored exactly as spoken (normalised to lowercase); no conjugation or lemmatisation is performed. Both word orders produce the same sensor. Multi-word objects and digits in objects are supported; use ASCII letters and digits separated by spaces, with a single alphabetic action word. Case, extra whitespace and a single trailing full stop are ignored.
+There is no list of approved chores, nouns or verbs. A new phrase such as `garage door hinges lubricated` immediately creates its own MQTT sensor. The single action word is lemmatised and inflected to its past participle (VBN) using LemmInflect; e.g. `clean`, `cleaning` and `cleaned` all become `cleaned`, while `take` and `took` become `taken`. If no usable inflection is returned, the original word is retained. Both word orders produce the same sensor. Multi-word objects and digits in objects are supported; use ASCII letters and digits separated by spaces, with a single alphabetic action word. Case, extra whitespace and a single trailing full stop are ignored.
 
-A small set of reserved grammar words rejects common negation, conversational prefixes, conjunctions and historical qualifiers. This is a positional parser, not a grammatical analyser: it cannot determine whether an arbitrary word really is a past participle or whether every unusual phrase describes a completed chore. The caller is responsible for dictating the specified format. For example, `shower clean` is structurally valid even though the intended action should be `cleaned`.
+A small set of reserved grammar words rejects common negation, conversational prefixes, conjunctions and historical qualifiers. This is a positional parser, not a grammatical analyser: it cannot determine whether every unusual phrase describes a completed chore. Verb morphology is heuristic for unknown or ambiguous words, and the first candidate lemma and inflection are used. The caller is responsible for dictating the specified format.
 
-Synonyms are deliberately not assumed. `stairs hoovered` and `stairs vacuumed` create separate sensors until explicitly reconciled. Optional alias dictionaries in `vocabulary.py` start empty and can be populated later from actual use. Changing aliases does not automatically migrate or merge existing retained MQTT topics.
+Synonyms are deliberately not assumed. `stairs hoovered` and `stairs vacuumed` create separate sensors until explicitly reconciled. Optional alias dictionaries in `vocabulary.py` (applied after inflection for verbs) start empty and can be populated later from actual use. Changing aliases does not automatically migrate or merge existing retained MQTT topics.
 
 Stable canonical identifiers form MQTT topics; renaming or removing a pair does not delete old retained messages. To remove a chore, clear its retained discovery and state messages explicitly. MQTT discovery uses the default prefix in this prototype.
 
 ## Development
 
-The parser is independent of HA. Install pytest, then run `python -m pytest -q`. CI tests parser behaviour and discovery payloads on Python 3.14; it does not yet exercise a live broker or Home Assistant runtime.
+The parser is independent of HA. Install the manifest requirements and pytest, then run `python -m pytest -q`. CI tests parser behaviour and discovery payloads on Python 3.14; it does not yet exercise a live broker or Home Assistant runtime.

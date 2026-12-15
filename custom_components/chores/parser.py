@@ -37,6 +37,25 @@ _RESERVED = frozenset({
 })
 
 
+def normalise_verb(word: str) -> str:
+    """Convert a supplied action to its past participle (VBN).
+
+    LemmInflect can infer forms for unknown words. Preserve the input if
+    it cannot produce a safe single-word result. No chore allowlist.
+    """
+    # Import lazily: HA invokes this parser in its executor, including
+    # the first import and any lazy loading of the inflection tables.
+    from lemminflect import getInflection, getLemma
+
+    lemmas = getLemma(word, upos="VERB")
+    if not lemmas:
+        return word
+    forms = getInflection(lemmas[0], tag="VBN")
+    if forms and re.fullmatch(_ACTION, forms[0]):
+        return forms[0]
+    return word
+
+
 def parse_chore(text: str) -> Chore:
     """Trust the supplied word positions, not a grammatical dictionary."""
     error = "Use 'shower cleaned' or 'cleaned the shower'. Nothing recorded."
@@ -53,6 +72,7 @@ def parse_chore(text: str) -> Chore:
     if _RESERVED.intersection(obj.split() + [action]):
         raise ParseError(error)
 
+    action = normalise_verb(action)
     return Chore(
         OBJECT_ALIASES.get(obj, obj),
         VERB_ALIASES.get(action, action),

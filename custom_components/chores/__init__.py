@@ -38,7 +38,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def log_chore(call: ServiceCall) -> dict:
         async with lock:
             try:
-                chore = parse_chore(call.data["text"])
+                chore = await hass.async_add_executor_job(
+                    parse_chore, call.data["text"]
+                )
             except ParseError as err:
                 return failure(call, str(err))
 

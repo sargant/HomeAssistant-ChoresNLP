@@ -16,7 +16,9 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
-      - name: Install pytest
-        run: python -m pip install pytest
+      - name: Install integration requirements and pytest
+        run: |
+          python -c 'import json; print("\n".join(json.load(open("custom_components/chores/manifest.json"))["requirements"]))' > /tmp/chores-requirements.txt
+          python -m pip install -r /tmp/chores-requirements.txt pytest
       - name: Run unit tests
         run: python -m pytest -q

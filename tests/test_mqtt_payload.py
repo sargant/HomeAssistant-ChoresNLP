@@ -25,3 +25,11 @@ def test_new_chore_discovery_is_stable_across_phrase_order():
     second = messages(parse_chore("lubricated the garage hinges"), timestamp)
     assert first == second
     assert first[1][0] == "household/chores/garage_hinges/lubricated"
+
+def test_verb_forms_share_mqtt_identity():
+    from custom_components.chores.parser import parse_chore
+
+    timestamp = "2026-12-15T18:00:00+00:00"
+    assert messages(parse_chore("shower cleaning"), timestamp) == messages(
+        parse_chore("cleaned the shower"), timestamp
+    )

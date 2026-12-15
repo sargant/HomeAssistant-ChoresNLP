@@ -1,7 +1,7 @@
 import pytest
 
 from custom_components.chores import vocabulary
-from custom_components.chores.parser import Chore, ParseError, parse_chore
+from custom_components.chores.parser import Chore, ParseError, normalise_verb, parse_chore
 
 
 @pytest.mark.parametrize(
@@ -21,7 +21,7 @@ from custom_components.chores.parser import Chore, ParseError, parse_chore
         ("swept the kitchen floor", "kitchen floor", "swept"),
         ("lubricated the garage door hinges", "garage door hinges", "lubricated"),
         ("bedroom 2 painted", "bedroom 2", "painted"),
-        ("widget frobnicated", "widget", "frobnicated"),
+        ("polished the brass door handle", "brass door handle", "polished"),
     ],
 )
 def test_open_vocabulary(text, noun, verb):
@@ -46,6 +46,7 @@ def test_optional_future_aliases(monkeypatch):
     monkeypatch.setitem(vocabulary.OBJECT_ALIASES, "staircase", "stairs")
     monkeypatch.setitem(vocabulary.VERB_ALIASES, "hoovered", "vacuumed")
     assert parse_chore("hoovered the staircase") == Chore("stairs", "vacuumed")
+    assert parse_chore("staircase hoovering") == Chore("stairs", "vacuumed")
 
 
 @pytest.mark.parametrize(
@@ -70,8 +71,33 @@ def test_unsupported_input(text):
         parse_chore(text)
 
 
-def test_positional_not_linguistic_validation():
-    # Without a verb dictionary or language model, the parser cannot know
-    # whether the supplied action really is a past participle.
-    assert parse_chore("shower clean") == Chore("shower", "clean")
-    assert parse_chore("clean the shower") == Chore("shower", "clean")
+@pytest.mark.parametrize(
+    ("noun", "forms", "expected"),
+    [
+        ("shower", ["clean", "cleans", "cleaning", "cleaned"], "cleaned"),
+        ("kitchen floor", ["sweep", "sweeping", "swept"], "swept"),
+        ("bed", ["make", "making", "made"], "made"),
+        ("filter", ["replace", "replacing", "replaced"], "replaced"),
+        ("bins out", ["take", "taking", "took", "taken"], "taken"),
+    ],
+)
+def test_verb_forms_converge(noun, forms, expected):
+    for form in forms:
+        assert parse_chore(f"{noun} {form}") == Chore(noun, expected)
+        assert parse_chore(f"{form} the {noun}") == Chore(noun, expected)
+
+
+def test_unknown_word_is_not_rejected():
+    # OOV inflection is heuristic, so don't require a specific invented form.
+    assert parse_chore("widget frobnicated").object == "widget"
+    assert parse_chore("widget frobnicated").action.isalpha()
+
+
+def test_fallback_when_inflection_unavailable(monkeypatch):
+    import lemminflect
+
+    monkeypatch.setattr(lemminflect, "getLemma", lambda *a, **kw: ())
+    assert normalise_verb("frobnicated") == "frobnicated"
+    monkeypatch.setattr(lemminflect, "getLemma", lambda *a, **kw: ("frobnicate",))
+    monkeypatch.setattr(lemminflect, "getInflection", lambda *a, **kw: ())
+    assert normalise_verb("frobnicated") == "frobnicated"
