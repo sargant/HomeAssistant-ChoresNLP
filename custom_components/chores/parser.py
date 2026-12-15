@@ -4,8 +4,6 @@ from dataclasses import dataclass
 from functools import lru_cache
 import re
 
-from .vocabulary import OBJECT_ALIASES, VERB_ALIASES
-
 
 class ParseError(ValueError):
     """The utterance does not identify exactly one object and action."""
@@ -55,8 +53,6 @@ def parse_chore(text: str) -> Chore:
         end += 1
     obj = " ".join(token.text for token in doc[chunk.start:end] if token.pos_ != "DET")
     action = normalise_verb(verbs[0].lemma_)
-    obj = OBJECT_ALIASES.get(obj, obj)
-    action = VERB_ALIASES.get(action, action)
 
     # MQTT topics and entity IDs need predictable, safe identifiers.
     # This is identifier validation, not an additional language grammar.

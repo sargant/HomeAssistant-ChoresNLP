@@ -1,6 +1,5 @@
 import pytest
 
-from custom_components.chores import vocabulary
 from custom_components.chores.parser import Chore, ParseError, normalise_verb, parse_chore
 
 
@@ -58,9 +57,3 @@ def test_verb_forms_converge(text):
 def test_no_assumed_synonyms():
     assert parse_chore("I hoovered the stairs") != parse_chore("I vacuumed the stairs")
     assert parse_chore("I hoovered the stairs") != parse_chore("I hoovered the staircase")
-
-
-def test_optional_future_aliases(monkeypatch):
-    monkeypatch.setitem(vocabulary.OBJECT_ALIASES, "staircase", "stairs")
-    monkeypatch.setitem(vocabulary.VERB_ALIASES, "hoovered", "vacuumed")
-    assert parse_chore("I hoovered the staircase") == Chore("stairs", "vacuumed")

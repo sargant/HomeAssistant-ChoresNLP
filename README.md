@@ -60,7 +60,7 @@ Examples include "cleaned the shower", "shower cleaned", "I've just hoovered the
 
 The shortcut is a trusted report of a completed chore. The parser does not attempt to police intent, negation, dates or tense; every accepted utterance records the current time. Object and action strings must be suitable for MQTT and entity identifiers.
 
-Synonyms are deliberately not assumed. `stairs hoovered` and `stairs vacuumed` create separate sensors until explicitly reconciled. Optional alias dictionaries in `vocabulary.py` (applied after inflection for verbs) start empty and can be populated later from actual use. Changing the global code aliases does not automatically migrate existing retained MQTT topics. Use the reconciliation action to merge existing pairs.
+Synonyms are deliberately not assumed. `stairs hoovered` and `stairs vacuumed` create separate sensors until explicitly reconciled. Use the reconciliation action to merge existing pairs and persist their redirects at runtime. There are no hardcoded synonym maps.
 
 ## Reconcile duplicate chores
 
