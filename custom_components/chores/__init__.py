@@ -15,7 +15,7 @@ _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Load the parser off the event loop and register the action."""
+    """Register the chore logging action."""
     import voluptuous as vol
     from homeassistant.components import mqtt
     from homeassistant.core import ServiceCall, SupportsResponse
@@ -24,13 +24,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     from homeassistant.util import dt as dt_util
 
     from .mqtt_payload import messages
-    from .parser import ChoreParser, ParseError
-
-    try:
-        parser = await hass.async_add_executor_job(ChoreParser)
-    except Exception:
-        _LOGGER.exception("Unable to load the local chore language model")
-        return False
+    from .parser import ParseError, parse_chore
 
     # Serialize parsing and publication so concurrent reports cannot overwrite
     # newer timestamps with older ones.
@@ -44,9 +38,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def log_chore(call: ServiceCall) -> dict:
         async with lock:
             try:
-                chore = await hass.async_add_executor_job(
-                    parser.parse, call.data["text"]
-                )
+                chore = parse_chore(call.data["text"])
             except ParseError as err:
                 return failure(call, str(err))
 

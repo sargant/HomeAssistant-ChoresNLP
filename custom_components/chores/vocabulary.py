@@ -4,16 +4,27 @@ Add observed aliases here rather than creating duplicate MQTT sensors.
 Canonical identifiers are deliberately stable: changing one creates a new sensor.
 """
 
+# Completed forms only. Values are stable canonical action identifiers.
 VERB_ALIASES = {
-    "clean": "clean",
-    "scrub": "clean",
-    "vacuum": "vacuum",
-    "hoover": "vacuum",
-    "change": "change",
-    "replace": "change",
-    "descale": "descale",
-    "sweep": "sweep",
-    "make": "make",
+    "cleaned": "clean",
+    "scrubbed": "clean",
+    "vacuumed": "vacuum",
+    "hoovered": "vacuum",
+    "changed": "change",
+    "replaced": "change",
+    "descaled": "descale",
+    "swept": "sweep",
+    "made": "make",
+}
+
+# Canonical completed forms used in display names.
+PARTICIPLES = {
+    "clean": "cleaned",
+    "vacuum": "vacuumed",
+    "change": "changed",
+    "descale": "descaled",
+    "sweep": "swept",
+    "make": "made",
 }
 
 OBJECT_ALIASES = {

@@ -1,6 +1,6 @@
 # Home Assistant Chores NLP
 
-A small, local Home Assistant custom integration for recording completed household chores from natural language. No LLM, external inference API, separate database, or MQTT client.
+A small, local Home Assistant custom integration for recording completed household chores from short, structured phrases. No NLP model, LLM, extra runtime Python dependencies, separate database, or MQTT client.
 
 ## Install
 
@@ -12,7 +12,7 @@ Add to `configuration.yaml`:
 chores:
 ```
 
-Restart Home Assistant. HA installs the pinned spaCy, English model and LemmInflect requirements during setup. The model is loaded in an executor once; no runtime downloads or internet access are used for parsing. Installation and compatibility with actual HAOS dependencies have not yet been verified.
+Restart Home Assistant. The parser uses only the Python standard library; no model or additional packages are installed. End-to-end HAOS installation remains unverified.
 
 ## Test
 
@@ -21,7 +21,7 @@ In Developer Tools → Actions:
 ```yaml
 action: chores.log
 data:
-  text: "I've just hoovered the stairs"
+  text: "hoovered the stairs"
 ```
 
 Expected response:
@@ -58,10 +58,15 @@ The wrapper must retain its existing text field. A caller that requests response
 
 Edit `vocabulary.py` to reconcile synonyms and approve chore combinations. New sensors appear on first successful use of an approved pair, not when the pair is added to the vocabulary. This is intentional: unknown objects or verbs are rejected rather than creating near-duplicate sensors. The initial vocabulary is only a seed for real household utterances.
 
-Supported examples include "I've cleaned the shower", "I just hoovered the stairs", "I changed the bed sheets", and "I swept the kitchen floor". Negation, requests, multiple chores and historical dates are rejected. The parser is conservative but not a proof of grammatical intent; test real utterances before depending on it.
+Exactly two sentence shapes are supported:
+
+- Object followed by completed verb: `shower cleaned`.
+- Completed verb followed by "the" and object: `cleaned the shower`.
+
+Capitalisation, whitespace and a single trailing full stop are ignored. Multi-word objects and explicitly listed aliases work in both shapes (e.g. `bed sheets changed` and `hoovered the stairs`). Full sentences such as "I've just cleaned the shower", negation, questions, requests, multiple chores and historical dates are rejected. Matching covers the entire phrase, not a substring. Canonical action IDs and their display participles are curated explicitly, including irregular forms such as "swept" and "made".
 
 Stable canonical identifiers form MQTT topics; renaming or removing a pair does not delete old retained messages. To remove a chore, clear its retained discovery and state messages explicitly. MQTT discovery uses the default prefix in this prototype.
 
 ## Development
 
-The parser is independent of HA. Install the manifest requirements and pytest, then run `python -m pytest -q`. CI tests parser behaviour and discovery payloads on Python 3.14; it does not yet exercise a live broker or Home Assistant runtime.
+The parser is independent of HA. Install pytest, then run `python -m pytest -q`. CI tests parser behaviour and discovery payloads on Python 3.14; it does not yet exercise a live broker or Home Assistant runtime.
