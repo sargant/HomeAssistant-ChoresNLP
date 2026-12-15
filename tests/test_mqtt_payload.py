@@ -33,3 +33,19 @@ def test_verb_forms_share_mqtt_identity():
     assert messages(parse_chore("I am cleaning the shower"), timestamp) == messages(
         parse_chore("cleaned the shower"), timestamp
     )
+
+
+def test_phrasal_verb_discovery_and_word_order():
+    from custom_components.chores.parser import parse_chore
+
+    stamp = "2026-12-15T18:00:00+00:00"
+    first = messages(parse_chore("turn the dishwasher on"), stamp)
+    assert first == messages(parse_chore("turned on the dishwasher"), stamp)
+    discovery, state = first
+    config = json.loads(discovery[1])
+    assert config["name"] == "Dishwasher last turned on"
+    assert config["default_entity_id"] == "sensor.chore_dishwasher_turned_on"
+    assert state == ("household/chores/dishwasher/turned_on", stamp)
+    assert config["state_topic"] == state[0]
+    assert discovery[0] != messages(Chore("dishwasher turned", "on"), stamp)[0]
+    assert first != messages(parse_chore("turned the dishwasher off"), stamp)
